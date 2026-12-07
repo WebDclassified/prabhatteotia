@@ -305,15 +305,13 @@ summary,
   [data-motion='decor'] {
     display: none !important;
   }
-  .flicker,
-  .cursor-block,
-  .power-on,
-  .row-in,
-  .route-in {
+  .flicker {
     animation: none !important;
   }
-  * {
-    transition-duration: 0ms !important;
+  .cursor-block {
+    animation: none !important;
+  }
+  html {
     scroll-behavior: auto !important;
   }
 }
@@ -555,23 +553,6 @@ summary,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .breathe,
-  .logo-glow,
-  .leader,
-  .rule-dots,
-  .stagger > *,
-  .art-settle,
-  .reveal,
-  .modal-in,
-  .power-off,
-  .backdrop-in,
-  .backdrop-off {
-    animation: none !important;
-  }
-  .type-in > span {
-    animation: none !important;
-    opacity: 1 !important;
-  }
   .tube-glare {
     display: none !important;
   }
