@@ -1,0 +1,610 @@
+@import 'tailwindcss';
+
+/* VT323, self-hosted: no third-party font request on first paint. */
+@font-face {
+  font-family: 'VT323';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/vt323-latin.woff2') format('woff2');
+}
+
+/*
+  Design tokens. The whole site is one CRT tube: a near-black glass with a
+  single phosphor colour. Three phosphors (orange, amber, green) swap through
+  `data-phosphor` on <html>; components only use the `ph-*` tokens, so a new
+  phosphor is one block below. `data-fx="off"` (and reduced motion) turns off
+  scanline drift, flicker and the travelling signal.
+
+  Contrast: `--ph` and `--ph-dim` carry text and pass AA on `--glass`.
+  `--ph-faint` is for rules, leaders and borders only, never for text.
+*/
+
+:root,
+[data-phosphor='orange'] {
+  --ph: #ff9f2e;
+  --ph-dim: #e08a2a;
+  --ph-faint: #8a5418;
+  --ph-ink: #1c0900;
+  --ph-glow: rgb(255 140 30 / 0.55);
+  --ph-glow-soft: rgb(255 120 20 / 0.22);
+  --glass: #0d0703;
+  --glass-2: #170b04;
+}
+[data-phosphor='amber'] {
+  --ph: #ffc23d;
+  --ph-dim: #d9a133;
+  --ph-faint: #7d5c17;
+  --ph-ink: #1d1300;
+  --ph-glow: rgb(255 190 60 / 0.5);
+  --ph-glow-soft: rgb(255 180 40 / 0.2);
+  --glass: #0c0903;
+  --glass-2: #161005;
+}
+[data-phosphor='green'] {
+  --ph: #5cff86;
+  --ph-dim: #45c967;
+  --ph-faint: #1f6b33;
+  --ph-ink: #021a08;
+  --ph-glow: rgb(80 255 130 / 0.45);
+  --ph-glow-soft: rgb(60 255 120 / 0.18);
+  --glass: #030a05;
+  --glass-2: #061309;
+}
+
+@theme inline {
+  --font-mono: 'VT323', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --color-ph: var(--ph);
+  --color-ph-dim: var(--ph-dim);
+  --color-ph-faint: var(--ph-faint);
+  --color-ph-ink: var(--ph-ink);
+  --color-glass: var(--glass);
+  --color-glass-2: var(--glass-2);
+  --color-void: #000000;
+
+  --text-micro: 16px;
+  --text-micro--line-height: 1.1;
+  --text-body: 20px;
+  --text-body--line-height: 1.1;
+  --text-lead: 24px;
+  --text-lead--line-height: 1.05;
+  --text-title: 34px;
+  --text-title--line-height: 1;
+  --text-display: 56px;
+  --text-display--line-height: 0.95;
+
+  --radius-tube: 48px;
+  --radius-tube-sm: 22px;
+
+  --shadow-glow-sm: 0 0 6px var(--ph-glow-soft);
+  --shadow-glow: 0 0 10px var(--ph-glow), 0 0 28px var(--ph-glow-soft);
+  --shadow-tube: 0 0 0 2px #050302, 0 0 60px 8px var(--ph-glow-soft), inset 0 0 120px rgb(0 0 0 / 0.85);
+
+  --ease-crt: cubic-bezier(0.2, 0.7, 0.1, 1);
+
+  --animate-blink: blink 1.06s steps(1) infinite;
+  --animate-flicker: flicker 5s steps(1) infinite;
+  --animate-scan: scan 9s linear infinite;
+  --animate-power-on: power-on 520ms var(--ease-crt) both;
+  --animate-row-in: row-in 260ms var(--ease-crt) both;
+  --animate-breathe: breathe 6s ease-in-out infinite;
+  --animate-draw: draw-in 560ms var(--ease-crt) both;
+  --animate-char-in: char-in 260ms var(--ease-crt) both;
+  --animate-art-in: art-in 340ms var(--ease-crt) both;
+  --animate-modal-in: modal-in 240ms var(--ease-crt) both;
+
+  @keyframes blink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
+  /* Small dips only (max 4%): flicker is mood, not a strobe. */
+  @keyframes flicker {
+    0%, 100% { opacity: 1; }
+    8% { opacity: 0.975; }
+    9% { opacity: 1; }
+    47% { opacity: 0.985; }
+    48% { opacity: 1; }
+    71% { opacity: 0.96; }
+    72% { opacity: 1; }
+  }
+  /* The band fades in at the top edge and out at the bottom one, so the eye
+     reads a sweep instead of a treadmill looping forever. */
+  @keyframes scan {
+    0% { transform: translateY(-30%); opacity: 0; }
+    12% { opacity: 0.25; }
+    88% { opacity: 0.25; }
+    100% { transform: translateY(130%); opacity: 0; }
+  }
+  @keyframes power-on {
+    0% { transform: scale(1, 0.004); filter: brightness(3); opacity: 0.6; }
+    45% { transform: scale(1, 0.004); filter: brightness(3); opacity: 1; }
+    100% { transform: scale(1, 1); filter: brightness(1); }
+  }
+  @keyframes row-in {
+    from { opacity: 0; clip-path: inset(0 100% 0 0); }
+    to { opacity: 1; clip-path: inset(0 0 0 0); }
+  }
+  /* Lit text breathes: the bloom widens and settles, never strobes. */
+  @keyframes breathe {
+    0%, 100% { text-shadow: 0 0 1px var(--ph), 0 0 6px var(--ph-glow), 0 0 16px var(--ph-glow-soft); }
+    50% { text-shadow: 0 0 1px var(--ph), 0 0 11px var(--ph-glow), 0 0 32px var(--ph-glow-soft); }
+  }
+  @keyframes draw-in {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0 0 0 0); }
+  }
+  @keyframes char-in {
+    from { opacity: 0; transform: translateY(0.12em); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes art-in {
+    from { opacity: 0.35; filter: blur(2px); transform: translateY(3px); }
+    to { opacity: 1; filter: blur(0); transform: none; }
+  }
+  /* A dialog collapses to a lit line and then to nothing. */
+  @keyframes modal-in {
+    from { opacity: 0; transform: scale(0.96, 0.004); filter: brightness(2.4); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+}
+
+html {
+  background: #000;
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: #000;
+  color: var(--ph);
+  font-family: var(--font-mono);
+  font-size: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: var(--ph);
+  color: var(--ph-ink);
+}
+
+/* Glow on everything inside the tube. */
+.phosphor {
+  text-shadow: 0 0 1px var(--ph), 0 0 6px var(--ph-glow), 0 0 16px var(--ph-glow-soft);
+}
+
+/* Colour swaps ease instead of snapping: the glass, its glow and the text. */
+body,
+.tube,
+.phosphor {
+  transition:
+    color 260ms var(--ease-crt),
+    text-shadow 260ms var(--ease-crt),
+    box-shadow 260ms var(--ease-crt);
+}
+.leader,
+.rule-dots {
+  transition: border-color 260ms var(--ease-crt);
+}
+/* The tube: curved glass, vignette, scanlines and a slow bright band. */
+.tube {
+  position: relative;
+  background: radial-gradient(120% 95% at 50% 45%, var(--glass-2) 0%, var(--glass) 55%, #020100 100%);
+  border-radius: var(--radius-tube) / calc(var(--radius-tube) * 1.25);
+  box-shadow: var(--shadow-tube);
+  overflow: hidden;
+  isolation: isolate;
+}
+.tube-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.tube-scanlines {
+  z-index: 20;
+  background: repeating-linear-gradient(to bottom, rgb(0 0 0 / 0) 0 2px, rgb(0 0 0 / 0.32) 2px 3px);
+  mix-blend-mode: multiply;
+}
+.tube-vignette {
+  z-index: 21;
+  background:
+    radial-gradient(130% 110% at 50% 50%, transparent 58%, rgb(0 0 0 / 0.55) 82%, rgb(0 0 0 / 0.92) 100%),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.025), transparent 18%);
+}
+.tube-band {
+  z-index: 22;
+  overflow: hidden;
+}
+.tube-band::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 22%;
+  background: linear-gradient(to bottom, transparent, var(--ph-glow-soft), transparent);
+  opacity: 0.25;
+  animation: var(--animate-scan);
+}
+.tube-content {
+  position: relative;
+  z-index: 10;
+}
+.flicker {
+  animation: var(--animate-flicker);
+}
+
+/* Dotted leaders and rules, drawn the way the tube draws them. */
+.leader {
+  flex: 1 1 auto;
+  min-width: 1.5rem;
+  height: 0;
+  border-bottom: 3px dotted var(--ph-faint);
+  transform: translateY(-0.3em);
+}
+.rule-dots {
+  height: 0;
+  border-bottom: 3px dotted var(--ph-faint);
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--ph);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px var(--ph-ink), var(--shadow-glow);
+}
+a,
+button,
+input,
+textarea,
+select,
+summary,
+[tabindex] {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(a, button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--ph);
+  outline-offset: 3px;
+}
+
+.cursor-block {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.95em;
+  background: var(--ph);
+  vertical-align: -0.12em;
+  box-shadow: var(--shadow-glow-sm);
+  animation: var(--animate-blink);
+}
+
+.art {
+  white-space: pre;
+  font-size: clamp(9px, 1.05vw, 15px);
+  line-height: 1;
+  letter-spacing: 0.11em;
+  font-weight: 700;
+}
+
+.art-block {
+  background: var(--ph);
+  box-shadow: 0 0 6px var(--ph-glow);
+}
+
+.scroll-ph {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ph-faint) transparent;
+}
+
+/* Effects off: by the user (F) or by the system. */
+:root[data-fx='off'] .tube-scanlines,
+:root[data-fx='off'] .tube-band {
+  display: none;
+}
+:root[data-fx='off'] .flicker {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tube-band,
+  [data-motion='decor'] {
+    display: none !important;
+  }
+  .flicker,
+  .cursor-block,
+  .power-on,
+  .row-in,
+  .route-in {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.power-on {
+  animation: var(--animate-power-on);
+}
+.row-in {
+  animation: var(--animate-row-in);
+}
+
+/* A new screen fades up from the tube rather than snapping into place. */
+.route-in {
+  animation: route-in 240ms var(--ease-crt) both;
+}
+@keyframes route-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Print: /resume leaves the tube and lands on paper. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .tube,
+  .tube-content,
+  .phosphor,
+  .flicker {
+    background: #fff !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    border-radius: 0 !important;
+    animation: none !important;
+  }
+  .tube-layer {
+    display: none !important;
+  }
+  .text-ph {
+    color: #000 !important;
+  }
+  .text-ph-dim {
+    color: #333 !important;
+  }
+  .border-ph,
+  .border-ph-faint,
+  .leader,
+  .rule-dots {
+    border-color: #999 !important;
+  }
+  .bg-ph {
+    background: #e8e8e8 !important;
+    color: #000 !important;
+  }
+  a {
+    color: #000 !important;
+    text-decoration: none !important;
+  }
+  section,
+  article {
+    break-inside: avoid;
+  }
+}
+
+/* ---------------------------------------------------------------
+   Motion vocabulary. One physical gesture per element: things power
+   on, draw, settle and glow. Nothing bounces, spins or slides in
+   from the side. Reduced motion and print turn all of it off; the
+   decorative glass layers also stop with effects off (F).
+   --------------------------------------------------------------- */
+
+/* 1. Phosphor bloom: heading text is lit, and the light breathes. */
+.breathe {
+  animation: var(--animate-breathe);
+}
+.logo-glow {
+  animation: logo-glow 6s ease-in-out infinite;
+}
+@keyframes logo-glow {
+  50% { filter: drop-shadow(0 0 7px var(--ph-glow)); }
+}
+
+/* 3. Headlines type themselves in, character by character, once. */
+.type-in > span {
+  display: inline-block;
+  white-space: pre;
+  opacity: 0;
+  animation: var(--animate-char-in);
+  animation-delay: calc(90ms + min(var(--c, 0) * 14ms, 420ms));
+}
+
+/* 4. Dotted rules and leaders draw themselves from the left. */
+.leader,
+.rule-dots {
+  animation: var(--animate-draw);
+}
+
+/* 2. Staggered assembly: list children land one after another. */
+.stagger > * {
+  animation: var(--animate-row-in);
+}
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(4) { animation-delay: 120ms; }
+.stagger > *:nth-child(5) { animation-delay: 160ms; }
+.stagger > *:nth-child(6) { animation-delay: 200ms; }
+.stagger > *:nth-child(7) { animation-delay: 240ms; }
+.stagger > *:nth-child(8) { animation-delay: 280ms; }
+.stagger > *:nth-child(9) { animation-delay: 320ms; }
+.stagger > *:nth-child(10) { animation-delay: 360ms; }
+.stagger > *:nth-child(11) { animation-delay: 400ms; }
+.stagger > *:nth-child(12) { animation-delay: 440ms; }
+.stagger > *:nth-child(n + 13) { animation-delay: 480ms; }
+
+/* 5. Links: a bright line grows over the faint underline. */
+.link-draw {
+  background-image: linear-gradient(var(--ph), var(--ph));
+  background-repeat: no-repeat;
+  background-position: 0 calc(100% - 0.1em);
+  background-size: 0% 2px;
+  transition: background-size 240ms var(--ease-crt), color 120ms var(--ease-crt);
+}
+.link-draw:hover,
+.link-draw:focus-visible {
+  background-size: 100% 2px;
+}
+
+/* 7. The glass catches the pointer: a soft highlight that follows it. */
+.tube-glare {
+  z-index: 19;
+  opacity: 0;
+  transition: opacity 500ms var(--ease-crt);
+  background: radial-gradient(240px 240px at var(--mx, 50%) var(--my, 18%), rgb(255 255 255 / 0.075), transparent 68%);
+}
+.tube:hover .tube-glare {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .tube-glare {
+    display: none;
+  }
+}
+:root[data-fx='off'] .tube-glare {
+  display: none;
+}
+
+/* 8. ASCII art settles out of blur when it mounts or changes. */
+.art-settle {
+  animation: var(--animate-art-in);
+}
+
+/* 6. A dialog powers the tube down and back up; the room dims with it. */
+.modal-in {
+  animation: var(--animate-modal-in);
+}
+.power-off {
+  animation: power-off 190ms var(--ease-crt) forwards;
+}
+.backdrop-in {
+  animation: fade-in 180ms linear both;
+}
+.backdrop-off {
+  animation: fade-out 190ms linear both;
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes power-off {
+  to { transform: scale(1, 0.004); filter: brightness(3); opacity: 0; }
+}
+
+/* 12. Caret afterglow: the block's halo pulses with its own rhythm. */
+.cursor-block {
+  animation: var(--animate-blink), caret-glow 2.12s ease-in-out infinite;
+}
+@keyframes caret-glow {
+  0%, 100% { box-shadow: 0 0 4px var(--ph-glow-soft); }
+  50% { box-shadow: 0 0 10px var(--ph-glow), 0 0 24px var(--ph-glow-soft); }
+}
+
+/* 14. Retune: one dip of the glass when the phosphor changes. */
+:root.retune .tube-content {
+  animation: retune 380ms steps(1) both;
+}
+@keyframes retune {
+  0% { opacity: 1; filter: none; }
+  18% { opacity: 0.82; filter: brightness(1.18); }
+  30% { opacity: 1; }
+  46% { opacity: 0.9; }
+  58% { opacity: 1; filter: none; }
+  100% { opacity: 1; filter: none; }
+}
+
+/* 10. Scroll reveal, no JavaScript: records lift in as they enter the glass. */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal-up linear both;
+    animation-duration: auto;
+    animation-timeline: view();
+    animation-range: entry 8% cover 26%;
+  }
+}
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 11. Route changes cross-fade like a channel switch where supported. */
+@supports (view-transition-name: root) {
+  .route-in {
+    animation: none;
+  }
+  ::view-transition-old(root) {
+    animation: vt-out 200ms var(--ease-crt) both;
+  }
+  ::view-transition-new(root) {
+    animation: vt-in 220ms var(--ease-crt) both;
+  }
+}
+@keyframes vt-out {
+  to { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes vt-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .breathe,
+  .logo-glow,
+  .leader,
+  .rule-dots,
+  .stagger > *,
+  .art-settle,
+  .reveal,
+  .modal-in,
+  .power-off,
+  .backdrop-in,
+  .backdrop-off {
+    animation: none !important;
+  }
+  .type-in > span {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  .tube-glare {
+    display: none !important;
+  }
+}
+
+@media print {
+  .breathe,
+  .logo-glow,
+  .leader,
+  .rule-dots,
+  .stagger > *,
+  .art-settle,
+  .reveal {
+    animation: none !important;
+    clip-path: none !important;
+  }
+  .type-in > span {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  .link-draw {
+    background-image: none !important;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

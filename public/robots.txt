@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://prabhat-teotia-portfolio-terminal-qa8nol.freebuff.site/sitemap.xml
